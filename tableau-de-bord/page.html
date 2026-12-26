@@ -38,7 +38,7 @@ function afficher(d){const jours=Object.keys(d.releves).sort(),der={},avant={},h
  $('evolution').textContent=prec&&prec.complet?`${ec(fin.total-prec.total)} depuis le ${dt(prec.j)}`:'Premier relevé : l’évolution apparaîtra demain.';
  $('grille').replaceChildren(...Object.entries(R).map(([k,n])=>{const c=el('a','carte');c.href=d.pages[k];c.target='_blank';c.rel='noopener';const v=der[k];
   c.append(el('span','',n),el('b','',v?f(v.abonnes):'–'),el('span','doux',!v?'pas encore lu':[avant[k]!=null?ec(v.abonnes-avant[k])+' depuis le relevé précédent':'abonnés',v.videos!=null?`${f(v.videos)} publication${v.videos>1?'s':''}`:''].filter(Boolean).join(' · ')));
-  if(d.erreurs[k])c.append(el('div','alerte',v?`Non lu à l’instant. Valeur du ${dt(heures[k].j)} à ${heures[k].h}.`:'Compteur non lu. Réessaie plus tard.'));return c}));
+  if(d.erreurs[k])c.append(el('div','alerte',v?`Non lu à l’instant. Valeur du ${dt(heures[k].j)} à ${heures[k].h}.`:k==='instagram'?'Instagram n’a pas encore mis à jour son chiffre public. Touche ici pour voir la page.':'Compteur non lu. Réessaie plus tard.'));return c}));
  const ko=Object.keys(d.erreurs).length;$('etat').textContent=ko?`${4-ko} compteurs sur 4 lus`:'Mis à jour à '+Object.values(heures).map(x=>x.h).sort().at(-1);
  courbe(suite.filter(x=>x.complet));
  const t=el('table'),l=(c,xs)=>{const r=el('tr');xs.forEach(x=>r.append(el(c,'',x)));t.append(r)};l('th',['Jour',...Object.values(R),'Total']);[...suite].reverse().forEach(s=>l('td',[dt(s.j),...Object.keys(R).map(k=>s.v[k]==null?'–':f(s.v[k])),f(s.total)]));$('table').replaceChildren(...t.children);

@@ -49,7 +49,9 @@ def tiktok():
 
 def instagram():
     s = lire(PAGES["instagram"] + "embed/").replace("\\", "")
-    return {"abonnes": int(re.search(r'"followers_count":(\d+)', s)[1]), "videos": int(re.search(r'"posts_count":(\d+)', s)[1])}
+    a = int(re.search(r'"followers_count":(\d+)', s)[1])
+    if not a: raise ValueError("chiffre public pas encore à jour")  # Instagram montre 0 aux visiteurs pendant des heures alors qu'il y a des abonnés
+    return {"abonnes": a, "videos": int(re.search(r'"posts_count":(\d+)', s)[1])}
 
 
 def facebook():
@@ -70,6 +72,8 @@ def actualiser(age_max):
     with verrou:
         r = releves()
         if time.time() - dernier["t"] < age_max: return r
+        for j in r.values():
+            if j.get("instagram", {}).get("abonnes") == 0: del j["instagram"]  # anciens faux 0
         noms = (youtube, tiktok, instagram, facebook)
         with ThreadPoolExecutor(4) as ex: taches = [(f.__name__, ex.submit(f)) for f in noms]
         jour = r.setdefault(datetime.date.today().isoformat(), {}); dernier["erreurs"] = {}
