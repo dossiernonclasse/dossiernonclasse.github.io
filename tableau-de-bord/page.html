@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dossier Non Classé : abonnés</title><link rel="icon" href="/logo.png">
+<style>
+@font-face{font-family:Anton;src:url(/anton.ttf)}
+:root{color-scheme:dark;--fond:#0a1a24;--carte:#112a38;--trait:#24485a;--encre:#f4efe2;--doux:#a5bac4;--or:#f7b526}
+*{box-sizing:border-box}body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.45 -apple-system,system-ui,sans-serif}
+nav{display:flex;gap:22px;max-width:1040px;margin:auto;padding:16px 20px 0}nav a{color:var(--doux);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}nav a[aria-current]{color:var(--encre);border-color:var(--or)}
+main{max-width:1040px;margin:auto;padding:28px 20px 48px}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header img{width:52px;border-radius:50%}h1{font:400 26px/1.1 Anton,sans-serif;margin:0;letter-spacing:.02em}
+#etat{color:var(--doux);font-size:14px;margin-left:auto}button{background:var(--or);color:#14202a;border:0;border-radius:8px;padding:10px 16px;font:600 15px system-ui;cursor:pointer}button:disabled{opacity:.55}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--or);outline-offset:3px}
+.total{margin:34px 0 22px;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}.total b{font:400 clamp(84px,16vw,150px)/1 Anton,sans-serif;color:var(--or)}.total p{margin:0;font-size:20px}.doux{color:var(--doux);font-size:14px}
+.grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px}
+.carte{background:var(--carte);border-radius:12px;padding:18px;color:inherit;text-decoration:none;display:block}.carte:hover{background:#17384a}
+.carte b{display:block;font:400 56px/1.1 Anton,sans-serif;margin:8px 0 4px}.carte .alerte{color:var(--or);font-size:13px;margin-top:6px}
+h2{font:400 21px Anton,sans-serif;margin:38px 0 12px;letter-spacing:.02em}
+.courbe{background:var(--carte);border-radius:12px;padding:16px;position:relative}svg{display:block;width:100%;height:220px;touch-action:pan-y}svg text{fill:var(--doux);font-size:12px}
+#bulle{position:absolute;pointer-events:none;background:var(--fond);border:1px solid var(--trait);border-radius:8px;padding:6px 10px;font-size:14px;display:none;white-space:nowrap}
+.defile{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:10px;font-size:14px}td,th{text-align:right;padding:7px 10px;border-top:1px solid var(--trait);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}summary{cursor:pointer;color:var(--doux);margin-top:12px}
+.video{display:flex;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--trait)}.video img,.video i{width:54px;height:96px;object-fit:cover;border-radius:6px;background:var(--carte);flex:none}.video strong{display:block;font-size:17px}.video a{color:var(--encre);margin-right:14px;font-size:14px;display:inline-block;padding:4px 0}
+</style></head><body>
+<nav aria-label="Pages"><a href="/" aria-current="page">Abonnés</a><a href="/canaux.html">Nos pages</a></nav>
+<main>
+<header><img src="/logo.png" alt=""><h1>Dossier Non Classé</h1><span id="etat" role="status">Lecture des compteurs…</span><button id="maj">Actualiser</button></header>
+<div class="total"><b id="total">–</b><div><p>abonnés au total</p><span class="doux" id="evolution"></span></div></div>
+<div class="grille" id="grille"></div>
+<h2>Évolution du total</h2><div class="courbe" id="courbe"></div><details><summary>Voir les chiffres par jour</summary><div class="defile"><table id="table"></table></div></details>
+<h2>Vidéos</h2><div id="videos"></div>
+</main><script>
+const R={youtube:'YouTube',tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook'},$=i=>document.getElementById(i),f=n=>n.toLocaleString('fr-FR');
+const dt=j=>new Date(j+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),ec=x=>x>0?'+'+f(x):f(x),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+async function charger(force){$('maj').disabled=true;$('etat').textContent='Lecture des compteurs…';
+ try{const r=await fetch('/donnees'+(force?'?force':''));if(!r.ok)throw 0;afficher(await r.json())}catch(e){$('etat').textContent='Le tableau de bord est arrêté. Rouvre-le avec le fichier « Ouvrir le tableau de bord ».'}$('maj').disabled=false}
+function afficher(d){const jours=Object.keys(d.releves).sort(),der={},avant={},heures={};
+ // Chaque jour, un réseau non lu garde sa dernière valeur connue.
+ const suite=jours.map(j=>{for(const k in R){const v=d.releves[j][k];if(v){if(heures[k]&&heures[k].j!==j)avant[k]=der[k].abonnes;der[k]=v;heures[k]={j,h:v.heure}}}
+  const v=Object.fromEntries(Object.keys(R).map(k=>[k,der[k]?der[k].abonnes:null]));return{j,v,complet:Object.values(v).every(x=>x!=null),total:Object.values(v).reduce((a,b)=>a+(b||0),0)}});
+ const fin=suite.at(-1);$('total').textContent=fin?f(fin.total):'–';const prec=suite.at(-2);
+ $('evolution').textContent=prec&&prec.complet?`${ec(fin.total-prec.total)} depuis le ${dt(prec.j)}`:'Premier relevé : l’évolution apparaîtra demain.';
+ $('grille').replaceChildren(...Object.entries(R).map(([k,n])=>{const c=el('a','carte');c.href=d.pages[k];c.target='_blank';c.rel='noopener';const v=der[k];
+  c.append(el('span','',n),el('b','',v?f(v.abonnes):'–'),el('span','doux',!v?'pas encore lu':[avant[k]!=null?ec(v.abonnes-avant[k])+' depuis le relevé précédent':'abonnés',v.videos!=null?`${f(v.videos)} publication${v.videos>1?'s':''}`:''].filter(Boolean).join(' · ')));
+  if(d.erreurs[k])c.append(el('div','alerte',v?`Non lu à l’instant. Valeur du ${dt(heures[k].j)} à ${heures[k].h}.`:'Compteur non lu. Réessaie plus tard.'));return c}));
+ const ko=Object.keys(d.erreurs).length;$('etat').textContent=ko?`${4-ko} compteurs sur 4 lus`:'Mis à jour à '+Object.values(heures).map(x=>x.h).sort().at(-1);
+ courbe(suite.filter(x=>x.complet));
+ const t=el('table'),l=(c,xs)=>{const r=el('tr');xs.forEach(x=>r.append(el(c,'',x)));t.append(r)};l('th',['Jour',...Object.values(R),'Total']);[...suite].reverse().forEach(s=>l('td',[dt(s.j),...Object.keys(R).map(k=>s.v[k]==null?'–':f(s.v[k])),f(s.total)]));$('table').replaceChildren(...t.children);
+ $('videos').replaceChildren(...d.videos.map(v=>{const r=el('div','video'),i=el(v.image?'img':'i'),b=el('div');if(v.image){i.src='/miniature/'+v.numero;i.alt=''}
+  b.append(el('strong','',v.titre),el('span','doux',`N° ${v.numero} · ${v.statut}${v.date?' le '+dt(v.date):''}`),el('br'));for(const k in R)if((v.liens[k]||'').startsWith('https://')){const a=el('a','',R[k]);a.href=v.liens[k];a.target='_blank';a.rel='noopener';b.append(a)}r.append(i,b);return r}))}
+function courbe(s){const c=$('courbe');if(s.length<2){c.replaceChildren(el('span','doux','La courbe apparaîtra au deuxième jour de relevé. Un chiffre est gardé pour chaque jour où tu ouvres cette page.'));return}
+ const L=Math.max(300,c.clientWidth-32),H=220,g=46,d=14,h=12,b=28,ts=s.map(x=>+new Date(x.j+'T12:00')),max=Math.max(4,...s.map(x=>x.total)),p=[1,2,5,10].map(m=>m*10**Math.floor(Math.log10(max/3))).find(m=>max/m<=4)||max,haut=Math.ceil(max/Math.max(1,p))*Math.max(1,p);
+ const X=i=>g+(L-g-d)*(ts[i]-ts[0])/(ts.at(-1)-ts[0]),Y=v=>h+(H-h-b)*(1-v/haut);let o='';for(let v=0;v<=haut;v+=Math.max(1,p))o+=`<line x1="${g}" x2="${L-d}" y1="${Y(v)}" y2="${Y(v)}" stroke="#24485a"/><text x="${g-8}" y="${Y(v)+4}" text-anchor="end">${f(v)}</text>`;
+ o+=`<text x="${g}" y="${H-6}">${dt(s[0].j)}</text><text x="${L-d}" y="${H-6}" text-anchor="end">${dt(s.at(-1).j)}</text><polyline fill="none" stroke="#f7b526" stroke-width="2" stroke-linejoin="round" points="${s.map((x,i)=>X(i)+','+Y(x.total)).join(' ')}"/><line id="fil" y1="${h}" y2="${H-b}" stroke="#a5bac4" visibility="hidden"/><circle id="pt" r="5" fill="#f7b526" stroke="#112a38" stroke-width="2" cx="${X(s.length-1)}" cy="${Y(s.at(-1).total)}"/>`;
+ c.innerHTML=`<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Total des abonnés par jour">${o}</svg><div id="bulle"></div>`;const svg=c.firstChild,bu=$('bulle');
+ svg.onpointermove=e=>{const x=(e.clientX-svg.getBoundingClientRect().left)*L/svg.clientWidth;let i=0;s.forEach((_,k)=>{if(Math.abs(X(k)-x)<Math.abs(X(i)-x))i=k});$('fil').setAttribute('x1',X(i));$('fil').setAttribute('x2',X(i));$('fil').setAttribute('visibility','visible');$('pt').setAttribute('cx',X(i));$('pt').setAttribute('cy',Y(s[i].total));bu.textContent=`${dt(s[i].j)} : ${f(s[i].total)} abonnés`;bu.style.display='block';bu.style.left=Math.min(X(i)+22,c.clientWidth-bu.offsetWidth-8)+'px';bu.style.top='18px'};
+ svg.onpointerleave=()=>{bu.style.display='none';$('fil').setAttribute('visibility','hidden');$('pt').setAttribute('cx',X(s.length-1));$('pt').setAttribute('cy',Y(s.at(-1).total))}}
+$('maj').onclick=()=>charger(true);charger();setInterval(charger,6e5);
+</script></body></html>
