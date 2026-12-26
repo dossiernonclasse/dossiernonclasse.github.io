@@ -95,7 +95,7 @@ class Page(http.server.BaseHTTPRequestHandler):
         visite = time.time(); c = self.path.split("?")[0]
         if c in ("/", "/canaux.html"): return self.envoyer("text/html; charset=utf-8", open(os.path.join(ICI, "page.html" if c == "/" else "canaux.html"), "rb").read())
         if c == "/donnees":
-            r = actualiser(60 if "force" in self.path else 600)
+            r = actualiser(60 if "force" in self.path else 290)
             return self.envoyer("application/json", json.dumps({"releves": r, "erreurs": dernier["erreurs"], "pages": PAGES, "videos": videos()}).encode())
         fichiers = {"/logo.png": os.path.join(STUDIO, "identite/logo.png"), "/anton.ttf": os.path.join(POLICES, "Anton.ttf")}
         m = re.fullmatch(r"/miniature/(\d{3})", c)
@@ -111,32 +111,30 @@ class Page(http.server.BaseHTTPRequestHandler):
 
 
 def site(d):
-    """Page fixe pour GitHub Pages : mêmes chiffres, sans serveur."""
-    os.makedirs(os.path.join(d, "miniature"), exist_ok=True); r = actualiser(0); h = open(os.path.join(ICI, "page.html")).read()
-    for a, b in {"fetch('/donnees'+(force?'?force':''))": "fetch('donnees.json?'+Date.now())", "'/miniature/'+v.numero": "'miniature/'+v.numero+'.jpg'",
+    """Page fixe pour GitHub Pages : compteurs et canaux seulement, jamais le travail sur les vidéos."""
+    os.makedirs(d, exist_ok=True); avant = releves(); r = actualiser(0)
+    sans_heure = lambda x: {j: {n: {k: w for k, w in v.items() if k != "heure"} for n, v in y.items()} for j, y in x.items()}
+    if sans_heure(avant) == sans_heure(r): json.dump(avant, open(RELEVES, "w"), ensure_ascii=False, indent=1)  # rien de nouveau : pas d'enregistrement inutile
+    h = open(os.path.join(ICI, "page.html")).read()
+    for a, b in {"fetch('/donnees'+(force?'?force':''))": "fetch('donnees.json?'+Date.now())",
                  "Le tableau de bord est arrêté. Rouvre-le avec le fichier « Ouvrir le tableau de bord ».": "Chiffres indisponibles. Réessaie dans quelques minutes.",
                  "pour chaque jour où tu ouvres cette page": "chaque jour, automatiquement"}.items():
         assert a in h, a
         h = h.replace(a, b)
     open(os.path.join(d, "index.html"), "w").write(h)
     shutil.copy(os.path.join(ICI, "canaux.html"), d)
-    json.dump({"releves": r, "erreurs": dernier["erreurs"], "pages": PAGES, "videos": videos()}, open(os.path.join(d, "donnees.json"), "w"), ensure_ascii=False)
+    json.dump({"releves": r, "erreurs": dernier["erreurs"], "pages": PAGES}, open(os.path.join(d, "donnees.json"), "w"), ensure_ascii=False)
     shutil.copy(os.path.join(STUDIO, "identite/logo.png"), d); shutil.copy(os.path.join(POLICES, "Anton.ttf"), os.path.join(d, "anton.ttf"))
-    for f in glob.glob(os.path.join(STUDIO, "videos/*/*miniature.jpg")):
-        shutil.copy(f, os.path.join(d, "miniature", os.path.basename(os.path.dirname(f))[:3] + ".jpg"))
     print("erreurs :", dernier["erreurs"])
 
 
 def depot(d):
-    """Seulement le tableau de bord, le logo, la police, et pour chaque vidéo publiée sa fiche et sa miniature."""
+    """Seulement le tableau de bord, le logo et la police. Jamais de vidéo, miniature, script ou texte."""
     def copier(f):
         c = os.path.join(d, os.path.relpath(f, STUDIO)); os.makedirs(os.path.dirname(c), exist_ok=True); shutil.copy(f, c)
     for f in ("serveur.py", "page.html", "canaux.html", "releves.json"): copier(os.path.join(ICI, f))
     for f in ("Anton.ttf", "LICENCE-anton.txt"): copier(os.path.join(POLICES, f))
-    copier(os.path.join(STUDIO, "identite/logo.png")); w = os.path.join(d, ".github/workflows"); os.makedirs(w, exist_ok=True); shutil.copy(os.path.join(ICI, "github.yml"), os.path.join(w, "releve.yml"))
-    for f in glob.glob(os.path.join(STUDIO, "videos/*/fiche.json")):
-        if json.load(open(f))["statut"] == "publiée":
-            for x in [f] + glob.glob(os.path.join(os.path.dirname(f), "*miniature.jpg")): copier(x)
+    copier(os.path.join(STUDIO, "identite/logo.png")); w = os.path.join(d, ".github/workflows"); os.makedirs(w, exist_ok=True); shutil.copy(os.path.join(ICI, "github.yml"), os.path.join(w, "github.yml"))
 
 
 class Serveur(http.server.ThreadingHTTPServer):

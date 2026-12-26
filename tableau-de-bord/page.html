@@ -24,7 +24,7 @@ h2{font:400 21px Anton,sans-serif;margin:38px 0 12px;letter-spacing:.02em}
 <div class="total"><b id="total">–</b><div><p>abonnés au total</p><span class="doux" id="evolution"></span></div></div>
 <div class="grille" id="grille"></div>
 <h2>Évolution du total</h2><div class="courbe" id="courbe"></div><details><summary>Voir les chiffres par jour</summary><div class="defile"><table id="table"></table></div></details>
-<h2>Vidéos</h2><div id="videos"></div>
+<section id="sv" hidden><h2>Vidéos</h2><div id="videos"></div></section>
 </main><script>
 const R={youtube:'YouTube',tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook'},$=i=>document.getElementById(i),f=n=>n.toLocaleString('fr-FR');
 const dt=j=>new Date(j+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),ec=x=>x>0?'+'+f(x):f(x),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -42,8 +42,8 @@ function afficher(d){const jours=Object.keys(d.releves).sort(),der={},avant={},h
  const ko=Object.keys(d.erreurs).length;$('etat').textContent=ko?`${4-ko} compteurs sur 4 lus`:'Mis à jour à '+Object.values(heures).map(x=>x.h).sort().at(-1);
  courbe(suite.filter(x=>x.complet));
  const t=el('table'),l=(c,xs)=>{const r=el('tr');xs.forEach(x=>r.append(el(c,'',x)));t.append(r)};l('th',['Jour',...Object.values(R),'Total']);[...suite].reverse().forEach(s=>l('td',[dt(s.j),...Object.keys(R).map(k=>s.v[k]==null?'–':f(s.v[k])),f(s.total)]));$('table').replaceChildren(...t.children);
- $('videos').replaceChildren(...d.videos.map(v=>{const r=el('div','video'),i=el(v.image?'img':'i'),b=el('div');if(v.image){i.src='/miniature/'+v.numero;i.alt=''}
-  b.append(el('strong','',v.titre),el('span','doux',`N° ${v.numero} · ${v.statut}${v.date?' le '+dt(v.date):''}`),el('br'));for(const k in R)if((v.liens[k]||'').startsWith('https://')){const a=el('a','',R[k]);a.href=v.liens[k];a.target='_blank';a.rel='noopener';b.append(a)}r.append(i,b);return r}))}
+ if(d.videos){$('sv').hidden=false;$('videos').replaceChildren(...d.videos.map(v=>{const r=el('div','video'),i=el(v.image?'img':'i'),b=el('div');if(v.image){i.src='/miniature/'+v.numero;i.alt=''}
+  b.append(el('strong','',v.titre),el('span','doux',`N° ${v.numero} · ${v.statut}${v.date?' le '+dt(v.date):''}`),el('br'));for(const k in R)if((v.liens[k]||'').startsWith('https://')){const a=el('a','',R[k]);a.href=v.liens[k];a.target='_blank';a.rel='noopener';b.append(a)}r.append(i,b);return r}))}}
 function courbe(s){const c=$('courbe');if(s.length<2){c.replaceChildren(el('span','doux','La courbe apparaîtra au deuxième jour de relevé. Un chiffre est gardé pour chaque jour où tu ouvres cette page.'));return}
  const L=Math.max(300,c.clientWidth-32),H=220,g=46,d=14,h=12,b=28,ts=s.map(x=>+new Date(x.j+'T12:00')),max=Math.max(4,...s.map(x=>x.total)),p=[1,2,5,10].map(m=>m*10**Math.floor(Math.log10(max/3))).find(m=>max/m<=4)||max,haut=Math.ceil(max/Math.max(1,p))*Math.max(1,p);
  const X=i=>g+(L-g-d)*(ts[i]-ts[0])/(ts.at(-1)-ts[0]),Y=v=>h+(H-h-b)*(1-v/haut);let o='';for(let v=0;v<=haut;v+=Math.max(1,p))o+=`<line x1="${g}" x2="${L-d}" y1="${Y(v)}" y2="${Y(v)}" stroke="#24485a"/><text x="${g-8}" y="${Y(v)+4}" text-anchor="end">${f(v)}</text>`;
@@ -51,5 +51,5 @@ function courbe(s){const c=$('courbe');if(s.length<2){c.replaceChildren(el('span
  c.innerHTML=`<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Total des abonnés par jour">${o}</svg><div id="bulle"></div>`;const svg=c.firstChild,bu=$('bulle');
  svg.onpointermove=e=>{const x=(e.clientX-svg.getBoundingClientRect().left)*L/svg.clientWidth;let i=0;s.forEach((_,k)=>{if(Math.abs(X(k)-x)<Math.abs(X(i)-x))i=k});$('fil').setAttribute('x1',X(i));$('fil').setAttribute('x2',X(i));$('fil').setAttribute('visibility','visible');$('pt').setAttribute('cx',X(i));$('pt').setAttribute('cy',Y(s[i].total));bu.textContent=`${dt(s[i].j)} : ${f(s[i].total)} abonnés`;bu.style.display='block';bu.style.left=Math.min(X(i)+22,c.clientWidth-bu.offsetWidth-8)+'px';bu.style.top='18px'};
  svg.onpointerleave=()=>{bu.style.display='none';$('fil').setAttribute('visibility','hidden');$('pt').setAttribute('cx',X(s.length-1));$('pt').setAttribute('cy',Y(s.at(-1).total))}}
-$('maj').onclick=()=>charger(true);charger();setInterval(charger,6e5);
+$('maj').onclick=()=>charger(true);charger();setInterval(charger,3e5);
 </script></body></html>
