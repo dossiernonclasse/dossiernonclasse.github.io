@@ -1,11 +1,11 @@
-"""Tableau de bord local de la chaîne : abonnés des 4 réseaux et liste des vidéos.
+"""Tableau de bord local de la chaîne : abonnés des 4 réseaux (Dossier Non Classé et Then We Zoom) et liste des vidéos.
 Usage : outils/venv/bin/python tableau-de-bord/serveur.py            → http://localhost:8765
         outils/venv/bin/python tableau-de-bord/serveur.py --releve   → affiche et enregistre les chiffres du jour
         outils/venv/bin/python tableau-de-bord/serveur.py --depot DOSSIER   → copie à envoyer sur GitHub (rien d'autre du projet)
         python tableau-de-bord/serveur.py --site DOSSIER   → fabrique la page en ligne (lancé par GitHub)
 Lit seulement les pages et widgets publics, sans mot de passe. S'arrête seul après 30 minutes sans visite.
 """
-import datetime, glob, http.server, json, os, re, shutil, subprocess, sys, threading, time
+import datetime, glob, http.server, json, os, re, shutil, subprocess, sys, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 ICI = os.path.dirname(os.path.abspath(__file__)); STUDIO = os.path.dirname(ICI)
@@ -14,6 +14,8 @@ POLICES = os.path.join(STUDIO, ".claude/skills/documentaireflow/assets/polices")
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 PAGES = {"youtube": "https://www.youtube.com/@DossierNonClasse", "tiktok": "https://www.tiktok.com/@dossier_nonclasse",
          "instagram": "https://www.instagram.com/dossiernonclasse/", "facebook": "https://www.facebook.com/dossiernonclasse"}
+TWZ = {"youtube": "https://www.youtube.com/@ThenWeZoom", "tiktok": "https://www.tiktok.com/@then.we.zoom",
+       "instagram": "https://www.instagram.com/thenwezoom/", "facebook": "https://www.facebook.com/thenwezoom"}
 NB = r"(\d[\d\s.,\u00a0\u202f]*(?:k|mille|m(?:illions?)?|md)?)"
 
 
@@ -31,7 +33,7 @@ def nombre(t):
     return round(float(m[1].replace(",", ".")) * {"k": 1e3, "mille": 1e3, "md": 1e9}.get(m[2], 1e6))
 
 
-def youtube(url=PAGES["youtube"]):
+def youtube(url):
     s = lire(url, "User-Agent: " + UA, "Cookie: SOCS=CAI")
     blocs = re.findall(r'"contentMetadataViewModel":\{"metadataRows":(.*?)"rendererContext"', s)
     b = next((x for x in blocs if '"content":"@' + url.split("@")[1].lower() + '"' in x.lower()), None)  # l'en-tête, pas une vidéo de la page
@@ -42,20 +44,20 @@ def youtube(url=PAGES["youtube"]):
     return {"abonnes": nombre(a[1]) if a else 0, "videos": nombre(v[1]) if v else 0}  # YouTube n'affiche rien à 0 abonné
 
 
-def tiktok():
-    s = lire(PAGES["tiktok"], "User-Agent: " + UA)
+def tiktok(url):
+    s = lire(url, "User-Agent: " + UA)
     return {"abonnes": int(re.search(r'"followerCount":(\d+)', s)[1]), "videos": int(re.search(r'"videoCount":(\d+)', s)[1])}
 
 
-def instagram():
-    s = lire(PAGES["instagram"] + "embed/").replace("\\", "")
+def instagram(url):
+    s = lire(url + "embed/").replace("\\", "")
     a = int(re.search(r'"followers_count":(\d+)', s)[1])
     if not a: raise ValueError("chiffre public pas encore à jour")  # Instagram montre 0 aux visiteurs pendant des heures alors qu'il y a des abonnés
     return {"abonnes": a, "videos": int(re.search(r'"posts_count":(\d+)', s)[1])}
 
 
-def facebook():
-    s = lire("https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Fdossiernonclasse&width=340&height=130", "User-Agent: " + UA)
+def facebook(url):
+    s = lire("https://www.facebook.com/plugins/page.php?href=" + urllib.parse.quote(url, "") + "&width=340&height=130", "User-Agent: " + UA)
     return {"abonnes": nombre(json.loads('"' + re.search(r'"followerCountFormatted":"([^"]*)"', s)[1] + '"'))}
 
 
@@ -75,11 +77,11 @@ def actualiser(age_max):
         for j in r.values():
             if j.get("instagram", {}).get("abonnes") == 0: del j["instagram"]  # anciens faux 0
         noms = (youtube, tiktok, instagram, facebook)
-        with ThreadPoolExecutor(4) as ex: taches = [(f.__name__, ex.submit(f)) for f in noms]
+        with ThreadPoolExecutor(8) as ex: taches = [(c, f.__name__, ex.submit(f, u[f.__name__])) for c, u in (("", PAGES), ("thenwezoom", TWZ)) for f in noms]
         jour = r.setdefault(datetime.date.today().isoformat(), {}); dernier["erreurs"] = {}
-        for n, t in taches:
-            try: jour[n] = {**t.result(), "heure": datetime.datetime.now().strftime("%H:%M")}
-            except Exception as e: dernier["erreurs"][n] = f"{type(e).__name__} {e}"[:120]
+        for c, n, t in taches:  # les chiffres de Then We Zoom sont rangés à part, sous « thenwezoom »
+            try: v = {**t.result(), "heure": datetime.datetime.now().strftime("%H:%M")}; (jour.setdefault(c, {}) if c else jour)[n] = v
+            except Exception as e: dernier["erreurs"][c + "." + n if c else n] = f"{type(e).__name__} {e}"[:120]
         if not jour: del r[datetime.date.today().isoformat()]
         json.dump(r, open(RELEVES + ".tmp", "w"), ensure_ascii=False, indent=1); os.replace(RELEVES + ".tmp", RELEVES)
         dernier["t"] = time.time(); return r
@@ -97,11 +99,11 @@ class Page(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         global visite
         visite = time.time(); c = self.path.split("?")[0]
-        if c in ("/", "/canaux.html"): return self.envoyer("text/html; charset=utf-8", open(os.path.join(ICI, "page.html" if c == "/" else "canaux.html"), "rb").read())
+        if c in ("/", "/canaux.html", "/thenwezoom.html"): return self.envoyer("text/html; charset=utf-8", open(os.path.join(ICI, "page.html" if c == "/" else c[1:]), "rb").read())
         if c == "/donnees":
             r = actualiser(60 if "force" in self.path else 290)
-            return self.envoyer("application/json", json.dumps({"releves": r, "erreurs": dernier["erreurs"], "pages": PAGES, "videos": videos()}).encode())
-        fichiers = {"/logo.png": os.path.join(STUDIO, "identite/logo.png"), "/anton.ttf": os.path.join(POLICES, "Anton.ttf")}
+            return self.envoyer("application/json", json.dumps({"releves": r, "erreurs": dernier["erreurs"], "pages": PAGES, "thenwezoom": TWZ, "videos": videos()}).encode())
+        fichiers = {"/logo.png": os.path.join(STUDIO, "identite/logo.png"), "/logo-thenwezoom.png": os.path.join(STUDIO, "identite/logo-thenwezoom.png"), "/anton.ttf": os.path.join(POLICES, "Anton.ttf")}
         m = re.fullmatch(r"/miniature/(\d{3})", c)
         f = (glob.glob(os.path.join(STUDIO, f"videos/{m[1]}-*/*miniature.jpg")) or [None])[0] if m else fichiers.get(c)
         if not f: return self.send_error(404)
@@ -117,7 +119,7 @@ class Page(http.server.BaseHTTPRequestHandler):
 def site(d):
     """Page fixe pour GitHub Pages : compteurs et canaux seulement, jamais le travail sur les vidéos."""
     os.makedirs(d, exist_ok=True); avant = releves(); r = actualiser(0)
-    sans_heure = lambda x: {j: {n: {k: w for k, w in v.items() if k != "heure"} for n, v in y.items()} for j, y in x.items()}
+    sans_heure = lambda x: {k: sans_heure(v) for k, v in x.items() if k != "heure"} if isinstance(x, dict) else x
     if sans_heure(avant) == sans_heure(r): json.dump(avant, open(RELEVES, "w"), ensure_ascii=False, indent=1)  # rien de nouveau : pas d'enregistrement inutile
     h = open(os.path.join(ICI, "page.html")).read()
     for a, b in {"fetch('/donnees'+(force?'?force':''))": "fetch('donnees.json?'+Date.now())",
@@ -126,19 +128,21 @@ def site(d):
         assert a in h, a
         h = h.replace(a, b)
     open(os.path.join(d, "index.html"), "w").write(h)
-    shutil.copy(os.path.join(ICI, "canaux.html"), d)
-    json.dump({"releves": r, "erreurs": dernier["erreurs"], "pages": PAGES}, open(os.path.join(d, "donnees.json"), "w"), ensure_ascii=False)
-    shutil.copy(os.path.join(STUDIO, "identite/logo.png"), d); shutil.copy(os.path.join(POLICES, "Anton.ttf"), os.path.join(d, "anton.ttf"))
+    for f in ("canaux.html", "thenwezoom.html"): shutil.copy(os.path.join(ICI, f), d)
+    json.dump({"releves": r, "erreurs": dernier["erreurs"], "pages": PAGES, "thenwezoom": TWZ}, open(os.path.join(d, "donnees.json"), "w"), ensure_ascii=False)
+    for f in ("logo.png", "logo-thenwezoom.png"): shutil.copy(os.path.join(STUDIO, "identite", f), d)
+    shutil.copy(os.path.join(POLICES, "Anton.ttf"), os.path.join(d, "anton.ttf"))
     print("erreurs :", dernier["erreurs"])
 
 
 def depot(d):
-    """Seulement le tableau de bord, le logo et la police. Jamais de vidéo, miniature, script ou texte."""
+    """Seulement le tableau de bord, les logos et la police. Jamais de vidéo, miniature, script ou texte."""
     def copier(f):
         c = os.path.join(d, os.path.relpath(f, STUDIO)); os.makedirs(os.path.dirname(c), exist_ok=True); shutil.copy(f, c)
-    for f in ("serveur.py", "page.html", "canaux.html", "releves.json"): copier(os.path.join(ICI, f))
+    for f in ("serveur.py", "page.html", "canaux.html", "thenwezoom.html", "releves.json"): copier(os.path.join(ICI, f))
     for f in ("Anton.ttf", "LICENCE-anton.txt"): copier(os.path.join(POLICES, f))
-    copier(os.path.join(STUDIO, "identite/logo.png")); w = os.path.join(d, ".github/workflows"); os.makedirs(w, exist_ok=True); shutil.copy(os.path.join(ICI, "github.yml"), os.path.join(w, "github.yml"))
+    for f in ("logo.png", "logo-thenwezoom.png"): copier(os.path.join(STUDIO, "identite", f))
+    w = os.path.join(d, ".github/workflows"); os.makedirs(w, exist_ok=True); shutil.copy(os.path.join(ICI, "github.yml"), os.path.join(w, "github.yml"))
 
 
 class Serveur(http.server.ThreadingHTTPServer):

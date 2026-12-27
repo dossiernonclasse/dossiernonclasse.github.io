@@ -15,16 +15,19 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
 h2{font:400 21px Anton,sans-serif;margin:38px 0 12px;letter-spacing:.02em}
 .courbe{background:var(--carte);border-radius:12px;padding:16px;position:relative}svg{display:block;width:100%;height:220px;touch-action:pan-y}svg text{fill:var(--doux);font-size:12px}
 #bulle{position:absolute;pointer-events:none;background:var(--fond);border:1px solid var(--trait);border-radius:8px;padding:6px 10px;font-size:14px;display:none;white-space:nowrap}
+.autre{border-top:1px solid var(--trait);margin-top:44px;padding-top:34px}.autre h2{font-size:26px;margin:0}.autre .total b{font-size:clamp(60px,11vw,96px)}
 .defile{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:10px;font-size:14px}td,th{text-align:right;padding:7px 10px;border-top:1px solid var(--trait);font-variant-numeric:tabular-nums}td:first-child,th:first-child{text-align:left}summary{cursor:pointer;color:var(--doux);margin-top:12px}
 .video{display:flex;gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--trait)}.video img,.video i{width:54px;height:96px;object-fit:cover;border-radius:6px;background:var(--carte);flex:none}.video strong{display:block;font-size:17px}.video a{color:var(--encre);margin-right:14px;font-size:14px;display:inline-block;padding:4px 0}
 </style></head><body>
-<nav aria-label="Pages"><a href="/" aria-current="page">Abonnés</a><a href="/canaux.html">Nos pages</a></nav>
+<nav aria-label="Pages"><a href="/" aria-current="page">Abonnés</a><a href="/canaux.html">Nos pages</a><a href="/thenwezoom.html">Then We Zoom</a></nav>
 <main>
 <header><img src="/logo.png" alt=""><h1>Dossier Non Classé</h1><span id="etat" role="status">Lecture des compteurs…</span><button id="maj">Actualiser</button></header>
 <div class="total"><b id="total">–</b><div><p>abonnés au total</p><span class="doux" id="evolution"></span></div></div>
 <div class="grille" id="grille"></div>
 <h2>Évolution du total</h2><div class="courbe" id="courbe"></div><details><summary>Voir les chiffres par jour</summary><div class="defile"><table id="table"></table></div></details>
-<section id="sv" hidden><h2>Vidéos</h2><div id="videos"></div></section>
+<section class="autre"><header><img src="/logo-thenwezoom.png" alt=""><h2>Then We Zoom</h2></header>
+<div class="total"><b id="ztotal">–</b><div><p id="zlib">abonnés au total</p><span class="doux" id="zevolution"></span></div></div><div class="grille" id="zgrille"></div></section>
+<section id="sv" hidden><h2>Vidéos de Dossier Non Classé</h2><div id="videos"></div></section>
 </main><script>
 const R={youtube:'YouTube',tiktok:'TikTok',instagram:'Instagram',facebook:'Facebook'},$=i=>document.getElementById(i),f=n=>n.toLocaleString('fr-FR');
 const dt=j=>new Date(j+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}),ec=x=>x>0?'+'+f(x):f(x),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -36,14 +39,19 @@ function afficher(d){const jours=Object.keys(d.releves).sort(),der={},avant={},h
   const v=Object.fromEntries(Object.keys(R).map(k=>[k,der[k]?der[k].abonnes:null]));return{j,v,complet:Object.values(v).every(x=>x!=null),total:Object.values(v).reduce((a,b)=>a+(b||0),0)}});
  const fin=suite.at(-1);$('total').textContent=fin?f(fin.total):'–';const prec=suite.at(-2);
  $('evolution').textContent=prec&&prec.complet?`${ec(fin.total-prec.total)} depuis le ${dt(prec.j)}`:'Premier relevé : l’évolution apparaîtra demain.';
- $('grille').replaceChildren(...Object.entries(R).map(([k,n])=>{const c=el('a','carte');c.href=d.pages[k];c.target='_blank';c.rel='noopener';const v=der[k];
-  c.append(el('span','',n),el('b','',v?f(v.abonnes):'–'),el('span','doux',!v?'pas encore lu':[avant[k]!=null?ec(v.abonnes-avant[k])+' depuis le relevé précédent':'abonnés',v.videos!=null?`${f(v.videos)} publication${v.videos>1?'s':''}`:''].filter(Boolean).join(' · ')));
-  if(d.erreurs[k])c.append(el('div','alerte',v?`Non lu à l’instant. Valeur du ${dt(heures[k].j)} à ${heures[k].h}.`:k==='instagram'?'Instagram n’a pas encore mis à jour son chiffre public. Touche ici pour voir la page.':'Compteur non lu. Réessaie plus tard.'));return c}));
- const ko=Object.keys(d.erreurs).length;$('etat').textContent=ko?`${4-ko} compteurs sur 4 lus`:'Mis à jour à '+Object.values(heures).map(x=>x.h).sort().at(-1);
+ $('grille').replaceChildren(...cartes(d.pages,der,avant,heures,d.erreurs,''));zoom(d);
+ const ko=Object.keys(d.erreurs).filter(k=>!k.includes('.')).length;$('etat').textContent=ko?`${4-ko} compteurs sur 4 lus`:'Mis à jour à '+Object.values(heures).map(x=>x.h).sort().at(-1);
  courbe(suite.filter(x=>x.complet));
  const t=el('table'),l=(c,xs)=>{const r=el('tr');xs.forEach(x=>r.append(el(c,'',x)));t.append(r)};l('th',['Jour',...Object.values(R),'Total']);[...suite].reverse().forEach(s=>l('td',[dt(s.j),...Object.keys(R).map(k=>s.v[k]==null?'–':f(s.v[k])),f(s.total)]));$('table').replaceChildren(...t.children);
  if(d.videos){$('sv').hidden=false;$('videos').replaceChildren(...d.videos.map(v=>{const r=el('div','video'),i=el(v.image?'img':'i'),b=el('div');if(v.image){i.src='/miniature/'+v.numero;i.alt=''}
   b.append(el('strong','',v.titre),el('span','doux',`N° ${v.numero} · ${v.statut}${v.date?' le '+dt(v.date):''}`),el('br'));for(const k in R)if((v.liens[k]||'').startsWith('https://')){const a=el('a','',R[k]);a.href=v.liens[k];a.target='_blank';a.rel='noopener';b.append(a)}r.append(i,b);return r}))}}
+function cartes(pages,der,avant,heures,erreurs,p){return Object.entries(R).map(([k,n])=>{const c=el('a','carte');c.href=pages[k];c.target='_blank';c.rel='noopener';const v=der[k];
+  c.append(el('span','',n),el('b','',v?f(v.abonnes):'–'),el('span','doux',!v?'pas encore lu':[avant[k]!=null?ec(v.abonnes-avant[k])+' depuis le relevé précédent':'abonnés',v.videos!=null?`${f(v.videos)} publication${v.videos>1?'s':''}`:''].filter(Boolean).join(' · ')));
+  if(erreurs[p+k])c.append(el('div','alerte',v?`Non lu à l’instant. Valeur du ${dt(heures[k].j)} à ${heures[k].h}.`:k==='instagram'?'Instagram n’a pas encore mis à jour son chiffre public. Touche ici pour voir la page.':'Compteur non lu. Réessaie plus tard.'));return c})}
+// Then We Zoom : même lecture, chiffres rangés à part. Un réseau jamais lu n'est pas compté, et c'est écrit.
+function zoom(d){const der={},avant={},heures={};for(const j of Object.keys(d.releves).sort())for(const k in R){const v=(d.releves[j].thenwezoom||{})[k];if(v){if(heures[k]&&heures[k].j!==j)avant[k]=der[k].abonnes;der[k]=v;heures[k]={j,h:v.heure}}}
+ const lus=Object.keys(der),e=lus.filter(k=>avant[k]!=null);$('ztotal').textContent=lus.length?f(lus.reduce((a,k)=>a+der[k].abonnes,0)):'–';$('zlib').textContent=lus.length&&lus.length<4?`abonnés sur ${lus.length} réseau${lus.length>1?'x':''} lu${lus.length>1?'s':''} sur 4`:'abonnés au total';
+ $('zevolution').textContent=e.length?ec(e.reduce((a,k)=>a+der[k].abonnes-avant[k],0))+' depuis le relevé précédent':'Premier relevé : l’évolution apparaîtra demain.';$('zgrille').replaceChildren(...cartes(d.thenwezoom,der,avant,heures,d.erreurs,'thenwezoom.'))}
 function courbe(s){const c=$('courbe');if(s.length<2){c.replaceChildren(el('span','doux','La courbe apparaîtra au deuxième jour de relevé. Un chiffre est gardé pour chaque jour où tu ouvres cette page.'));return}
  const L=Math.max(300,c.clientWidth-32),H=220,g=46,d=14,h=12,b=28,ts=s.map(x=>+new Date(x.j+'T12:00')),max=Math.max(4,...s.map(x=>x.total)),p=[1,2,5,10].map(m=>m*10**Math.floor(Math.log10(max/3))).find(m=>max/m<=4)||max,haut=Math.ceil(max/Math.max(1,p))*Math.max(1,p);
  const X=i=>g+(L-g-d)*(ts[i]-ts[0])/(ts.at(-1)-ts[0]),Y=v=>h+(H-h-b)*(1-v/haut);let o='';for(let v=0;v<=haut;v+=Math.max(1,p))o+=`<line x1="${g}" x2="${L-d}" y1="${Y(v)}" y2="${Y(v)}" stroke="#24485a"/><text x="${g-8}" y="${Y(v)+4}" text-anchor="end">${f(v)}</text>`;
