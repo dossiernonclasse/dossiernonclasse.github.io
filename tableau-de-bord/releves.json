@@ -135,5 +135,47 @@
     "heure": "23:38"
    }
   }
+ },
+ "2026-12-30": {
+  "youtube": {
+   "abonnes": 18,
+   "videos": 6,
+   "heure": "00:00"
+  },
+  "tiktok": {
+   "abonnes": 3,
+   "videos": 6,
+   "heure": "00:00"
+  },
+  "instagram": {
+   "abonnes": 13,
+   "videos": 6,
+   "heure": "00:00"
+  },
+  "facebook": {
+   "abonnes": 16,
+   "heure": "00:00"
+  },
+  "thenwezoom": {
+   "youtube": {
+    "abonnes": 16,
+    "videos": 9,
+    "heure": "00:00"
+   },
+   "tiktok": {
+    "abonnes": 2,
+    "videos": 7,
+    "heure": "00:00"
+   },
+   "instagram": {
+    "abonnes": 13,
+    "videos": 9,
+    "heure": "00:00"
+   },
+   "facebook": {
+    "abonnes": 5,
+    "heure": "00:00"
+   }
+  }
  }
 }
