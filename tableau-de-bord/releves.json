@@ -261,5 +261,47 @@
     "heure": "23:54"
    }
   }
+ },
+ "2027-01-02": {
+  "youtube": {
+   "abonnes": 56,
+   "videos": 19,
+   "heure": "00:00"
+  },
+  "tiktok": {
+   "abonnes": 8,
+   "videos": 19,
+   "heure": "00:00"
+  },
+  "instagram": {
+   "abonnes": 35,
+   "videos": 18,
+   "heure": "00:00"
+  },
+  "facebook": {
+   "abonnes": 41,
+   "heure": "00:00"
+  },
+  "thenwezoom": {
+   "youtube": {
+    "abonnes": 27,
+    "videos": 22,
+    "heure": "00:00"
+   },
+   "tiktok": {
+    "abonnes": 5,
+    "videos": 18,
+    "heure": "00:00"
+   },
+   "instagram": {
+    "abonnes": 26,
+    "videos": 22,
+    "heure": "00:00"
+   },
+   "facebook": {
+    "abonnes": 35,
+    "heure": "00:00"
+   }
+  }
  }
 }
